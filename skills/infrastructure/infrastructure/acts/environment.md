@@ -6,8 +6,9 @@ entry's `runtime` names supplies every part marked **runtime**. Read `acts/envir
 well when any of `previews.enabled`, `release.soft_release.enabled`, `release.tag.enabled`,
 `release.e2e_tests.enabled` or a `services.<name>.mobile_app` is `true`.
 
-**Credential files**, **Resume** and **the undo section** are as `<this-skill-dir>/terms.md` defines
-them; read it with this act.
+**Credential files**, **the plan's features**, **Resume** and **the undo section** are as
+`<this-skill-dir>/terms.md` defines them; read it with this act. Read `acts/environment-plan-features.md`
+as well while those features are unavailable.
 
 ## Inputs
 
@@ -70,8 +71,8 @@ names only; code takes each credential from its tool's own environment variable 
 1. **Resume.** Done when none is open, or its link is returned.
 2. **Preconditions.** The entry is absent, or its `runtime` is `paas`, which this mode does not build:
    return a refusal naming it. Contact points are needed and
-   none are named: return a refusal naming them. Done when neither refusal applies and the runtime act,
-   with the opt-ins act where it applies, is read.
+   none are named: return a refusal naming them. Done when neither refusal applies and each act this
+   one is read with is read.
 3. **Render.** `git fetch origin`, then decide each deliverable against `origin/<TRUNK>`, reading the
    trunk's files with `git show origin/<TRUNK>:<path>` and modes with `git ls-tree origin/<TRUNK> <path>`.
    Done when every deliverable is kept, or changed with its new content in hand.
