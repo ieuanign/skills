@@ -40,6 +40,21 @@ The form each key's file holds; the person's part creates it so, and every reade
 - `INFRA_CREDENTIAL_GRAFANA_<ENVIRONMENT>` — a `curl` config file holding the one line
   `header = "Authorization: Bearer <token>"`, handed over as `curl --config <path>`.
 
+## The plan's features
+
+What GitHub's plan for the repository can withhold: rulesets, branch protection, GitHub environments,
+and a GitHub environment's secrets, variables and deployment branches. Before any deliverable is
+decided, read `gh api repos/{owner}/{repo}/rulesets` once. They are **unavailable** when it answers
+HTTP 403 with a message naming a plan to upgrade to — for example `Upgrade to GitHub Pro or make this
+repository public to enable this feature.`; **available** on any other answer, a 403 naming no plan and
+a failed read included, since unavailable leaves `<TRUNK>` with no required pull request, check or push
+rule.
+
+Unavailable, an act builds none of them, neither as code nor as the person's part. Its pull request
+body, placed before the undo section, and each return that reports its deliverables name what is
+unavailable, quoting that answer's message, the two ways to have it — a paid GitHub plan, or a public
+repository — and that the mode is run again after either.
+
 ## Resume
 
 `gh pr list --state open --limit 1000 --json url,headRefName --jq '.[] | select(.headRefName | startswith("<BRANCH_PREFIX>")) | .url'`
