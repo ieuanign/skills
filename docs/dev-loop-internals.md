@@ -76,12 +76,19 @@ What each stage is handed, what it is permitted to read, and what it hands back.
 
 | Stage | Receives | Reads | Returns |
 |---|---|---|---|
-| architect | issue number (plus a project slug and any gate answers) | the full sweep: context map → area context → the area's `CLAUDE.md` files → the decision records governing the area → the affected code and its manifests | `STATUS`, `PLAN`, summary bullets, open questions |
+| architect | issue number (plus a project slug, any gate answers, and the base — `origin/<DEFAULT>` and its sha) | the full sweep, from the base's commit wherever the main checkout's `HEAD` differs: context map → area context → the area's `CLAUDE.md` files → the decision records governing the area → the affected code and its manifests | `STATUS`, `PLAN`, summary bullets, open questions |
 | writer | plan path, commit ordinal and message, worktree, branch | the plan, the area's `CLAUDE.md` files, the touched module's manifests, the touchpoint files | `RESULT`, `COMMITS`, `VERIFIED`, `DEVIATIONS`, `DISPUTED`, `DIRTY`, `WORKTREE`, `FAILING` |
 | reviewer | branch, base, plan path, the issue body verbatim and whole, the acceptance criteria its sub-lane owns, the writer's disputes | the plan, the diff of the touched files, the area's `CLAUDE.md` files, the repository's documented coding standards | `VERDICT`, `FINDINGS`, `CONTESTED`, `CRITERIA`, `NOTES` |
 | debugger | the writer's return — or a red suite's output, or a red CI run's ids — worktree, branch | its own failure reproduction (for CI, `gh run view <id> --log-failed`), the touched code | `ROOT-CAUSE`, `OWNER`, `CONFIDENCE`, `REPRODUCED`, a finding |
 | check runner | one `partial` verdict's `check` command, worktree, branch | nothing — it runs that one command and reads its exit status | `STATE`, `FAILING`, `OUTPUT` |
 | suite gate | the repository profile's full-suite command, worktree, branch | nothing — it runs that one command and reads its output | `STATE`, `FAILING`, `OUTPUT` |
+
+**The architect plans against the base its lane will branch from, not the main checkout.** A checkout
+parked on another branch would otherwise hand it stale files. Three alternatives were rejected. Moving
+the main checkout onto the trunk: the pipeline never modifies it, and a person may be parked there on
+purpose. Planning inside a worktree: none exists until Act 2, after the plan that decides the
+sub-lanes. Refusing the run: once the architect reads the base, an off-trunk checkout costs nothing, so
+the precondition only reports it.
 
 **The pipeline passes references rather than content wherever a reference is enough**, so the run
 spend lives in the reads — which is why they are part of the contract rather than left to each agent's
