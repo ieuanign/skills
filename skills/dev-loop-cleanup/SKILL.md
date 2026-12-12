@@ -30,6 +30,8 @@ Gather every candidate, recommend a disposal for each, stop for an answer unless
 
    One candidate is keyed to the repo rather than a lane: the staged phase-script directory `<MAIN>/.scratch/dev-loop-scripts/`, under the fixed key `staged-scripts`. It is gathered only when no argument scopes the run, and it contributes its key in the **Lane** cell and the directory path in **Scratch** — its PR, Worktree and Branch cells are absent.
 
+   MAIN itself is a repo-keyed candidate where it is on a branch other than `<DEFAULT>`, gathered likewise only when no argument scopes the run: key `main-checkout` in **Lane**, MAIN's path in **Worktree**, the branch in **Branch**, that branch's pull request in **PR**, and Scratch absent. A lane row for that same branch is gathered, decided and reaped exactly as it would be without it.
+
    `mockup`'s draft folder `<MAIN>/.scratch/mockups/<N>-<slug>/` is a row of its own, keyed `<N>`: the folder in **Scratch**, and PR, Worktree and Branch absent, because step 3 decides it by another rule than a branch's.
 
    `infrastructure`'s leftovers are keyed `infrastructure-<mode>`: the worktree `git worktree list` reports at exactly `<MAIN>-infrastructure-<mode>` — MAIN's own path plus that suffix, a sibling of the checkout and never under `<WORKTREES>` — and the local branches `infrastructure/<mode>` and `infrastructure/<mode>-<k>`. The branch that worktree holds is its row's Branch; a detached one is a row with Branch absent. Like `staged-scripts`, this key is gathered by a run with no scoping argument, or by an argument naming it.
@@ -42,6 +44,8 @@ Gather every candidate, recommend a disposal for each, stop for an answer unless
 
    **A lane with no branch and no worktree left** — only its scratch files or its cost log, as a lane dropped at intake leaves — is one row decided the same way, by `gh issue view <n> --json state`.
 
+   **The `main-checkout` row is never `remove`.** The two halves any branch has — merged, by `gh pr view <branch> --json number,state,mergedAt,headRefOid`, and `git -C <MAIN> status --porcelain` empty — ⇒ `switch`, with **Why** carrying `git switch <DEFAULT> && git pull --ff-only` and that a later run can then reap the branch. Anything else, an unreadable state included, is `keep`, with **Why** naming the half that failed.
+
    **A state that cannot be read is `keep`**: a branch with no pull request, a detached `infrastructure` worktree, which has none to ask about, or a `gh` call that failed, with **Why** saying which.
 
 4. **Print one table**, in both modes, with these columns:
@@ -50,11 +54,11 @@ Gather every candidate, recommend a disposal for each, stop for an answer unless
 
    It is a proposal: nothing has happened when it prints, and nothing below runs until step 5 has an answer. Lane and Scratch repeat down a lane's rows — the number and its scratch files belong to the lane — and every other cell is that row's branch's own.
 
-5. **Ask, then wait.** Ask in plain text for what to reap — lane numbers, one row's branch where a lane's rows differ, `all`, or `none` — since the table has a row per branch and AskUserQuestion's four options cannot hold an arbitrary number of them. **The answer is what authorises a deletion**; the argument only decided what to look at. A picked lane number takes every row it shows, and a `pr-<n>`, `staged-scripts` or `infrastructure-<mode>` row is picked by that full key; `none`, silence and an answer you cannot read all end the run on the proposal.
+5. **Ask, then wait.** Ask in plain text for what to reap — lane numbers, one row's branch where a lane's rows differ, `all`, or `none` — since the table has a row per branch and AskUserQuestion's four options cannot hold an arbitrary number of them. **The answer is what authorises a deletion**; the argument only decided what to look at. A picked lane number takes every row it shows, and a `pr-<n>`, `staged-scripts` or `infrastructure-<mode>` row is picked by that full key; `none`, silence and an answer you cannot read all end the run on the proposal. The `main-checkout` row is never a pick: its command is the person's to run.
 
-   **Under `unattended` there is no question.** The picked set is exactly the `remove` rows — never a `keep`, never a row the table does not show — and step 4's table is the report of what is kept and why. Steps 6 and 7 follow as they would on that answer.
+   **Under `unattended` there is no question.** The picked set is exactly the `remove` rows — never a `keep`, never a row the table does not show, never the `main-checkout` row, whose command is still the person's to run — and step 4's table is the report of what is kept and why. Steps 6 and 7 follow as they would on that answer.
 
-6. **Reap each picked row in one order — worktree, then branch, then scratch files** — because a branch checked out in a worktree is held by that checkout for as long as it stands.
+6. **Reap each picked row in one order — worktree, then branch, then scratch files** — because a branch checked out in a worktree is held by that checkout for as long as it stands. Nothing of the `main-checkout` row is reaped, MAIN and its branch included.
 
    - **Worktree** — `git worktree remove <path>`, the path as `git worktree list` reports it rather than one rebuilt from the lane number, and only once it is confirmed to be under `<WORKTREES>`, or at exactly `<MAIN>-infrastructure-<mode>`, and not MAIN. A refusal is the guard working: report that worktree's `git -C <wt> status --porcelain` verbatim, keep it, and carry on to the next row.
    - **Branch** — `git branch -d <branch>`, escalating to `git branch -D` where step 3's merged check passed, since squash and rebase replay the work under new shas and ancestry can no longer prove the merge, or where its closed-pull-request check matched the tip, since ancestry cannot show those commits are on the pull request. Any other refusal — a `mockup` branch MAIN is still on — is reported verbatim and the branch kept: this skill never switches MAIN.

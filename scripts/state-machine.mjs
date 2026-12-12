@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 //
-// The execution state machine — phase-execute.js — driven end to end with NO agent dispatched. Its
-// one outside dependency is the `agent()` global, which makes it the highest seam available: a
-// scripted fake drives every loop, bound and ending for the price of a `node` process.
+// The execution state machine — phase-execute.js — and the plan fan-out — phase-plan.js — driven end
+// to end with NO agent dispatched. Their one outside dependency is the `agent()` global, which makes
+// it the highest seam available: a scripted fake drives every loop, bound and ending for the price of
+// a `node` process.
 //
 // Asserted per scenario and nothing else: the ordered labels the fake `agent()` was asked for, and
 // what the script returned. Never an internal, a private helper, or prompt wording no contract
@@ -18,6 +19,8 @@ import { compilePhaseScript } from './lib/phase-script.mjs'
 
 const EXECUTE = new URL('../skills/dev-loop/phase-execute.js', import.meta.url)
 const phaseExecute = compilePhaseScript(EXECUTE)
+const PLAN_SCRIPT = new URL('../skills/dev-loop/phase-plan.js', import.meta.url)
+const phasePlan = compilePhaseScript(PLAN_SCRIPT)
 
 // --- the fake runner ---------------------------------------------------------
 
@@ -27,7 +30,7 @@ const phaseExecute = compilePhaseScript(EXECUTE)
 // A label with NO entry is a harness bug, not a dead agent: the phase script catches every throw, so
 // an unreported typo here would read as a plausible FAILED ending. Collected and reported as one.
 
-const runPhase = async (args, script) => {
+const runPhase = async (args, script, phase = phaseExecute) => {
   const calls = []
   const logs = []
   const unscripted = []
@@ -52,7 +55,7 @@ const runPhase = async (args, script) => {
   const log = message => logs.push(String(message))
   const budget = { total: null, spent: () => 0, remaining: () => Infinity }
 
-  const result = await phaseExecute(args, agent, parallel, pipeline, log, budget)
+  const result = await phase(args, agent, parallel, pipeline, log, budget)
   if (unscripted.length) {
     throw new Error(`the scenario dispatched labels it scripted no return for: ${unscripted.join(', ')}`)
   }
@@ -845,6 +848,40 @@ scenario('a sub-lane Phase B already ended is never fixed or re-notified in the 
   const s = only(result).subResults[0]
   assert.equal(s.next, 'done')
   assert.equal(s.terminal.pr, 'draft')
+})
+
+// --- phase-plan.js ----------------------------------------------------------
+
+const planScenario = (name, fn) => scenarios.push({ name: `phase-plan — ${name}`, fn })
+const planArgs = (over = {}) => ({
+  issues: [{ number: 7, title: 'seven' }, { number: 8, title: 'eight' }],
+  agentNamespace: 'ieuanign-skills',
+  ...over,
+})
+const ready = { status: 'READY', planPath: '.scratch/plans/p.md', summary: '- s', openQuestions: [] }
+const planScript = { 'plan:#7': ready, 'plan:#8': ready }
+const SHA = '0123456789abcdef0123456789abcdef01234567'
+
+planScenario('a base in args reaches every architect prompt, after its lane marker', async () => {
+  const { result, calls } = await runPhase(planArgs({ base: { ref: 'origin/main', sha: SHA } }), planScript, phasePlan)
+  assert.deepEqual(calls.map(c => c.label), ['plan:#7', 'plan:#8'])
+  assert.deepEqual(result.map(r => [r.issue, r.status]), [[7, 'READY'], [8, 'READY']])
+  for (const { label, prompt } of calls) {
+    const marker = `[dev-loop lane=${label.slice(6)} stage=plan]\n`
+    assert.ok(prompt.startsWith(marker), `${label} leads with its lane marker`)
+    assert.ok(prompt.includes('origin/main'), `${label} names the base ref`)
+    assert.ok(prompt.includes(SHA), `${label} names the full base sha`)
+  }
+})
+
+planScenario('a base that is absent or half given names none, and every issue still returns', async () => {
+  for (const base of [undefined, { ref: 'origin/main' }, { sha: SHA }]) {
+    const { result, calls } = await runPhase(planArgs({ base }), planScript, phasePlan)
+    assert.deepEqual(result.map(r => [r.issue, r.status]), [[7, 'READY'], [8, 'READY']])
+    for (const { label, prompt } of calls) {
+      assert.ok(!prompt.includes('origin/main') && !prompt.includes(SHA), `${label} names no base`)
+    }
+  }
 })
 
 // --- the runner -------------------------------------------------------------

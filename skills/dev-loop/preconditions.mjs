@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-// The prerequisites an unattended run cannot supply for itself, and the ones it defaults instead.
+// The prerequisites an unattended run cannot supply for itself, the ones it defaults instead, and
+// where the main checkout stands against the trunk.
 //
 //   node preconditions.mjs <repo-root> dev-loop
 //
 // `.mjs` on purpose: this ships into arbitrary repositories, and a `.js` file's module system is
 // decided by whichever package.json happens to be nearest once it is installed.
 
+import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -114,11 +116,69 @@ function render({ blocking, defaults }) {
   ].join('\n')
 }
 
+// stdout only, bounded: a hung or failing git or gh is an unread fact, never a throw or a refusal.
+function run(root, cmd, args) {
+  const r = spawnSync(cmd, args, {
+    cwd: root,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+    timeout: 15000,
+  })
+  return r.status === 0 ? r.stdout.trim() : null
+}
+
+const git = (root, ...args) => run(root, 'git', args)
+
+// Not read is never not merged: only a state gh actually reported decides either way.
+function pullRequest(root, branch) {
+  const out = run(root, 'gh', ['pr', 'view', branch, '--json', 'number,state,mergedAt'])
+  let pr
+  try {
+    pr = JSON.parse(out)
+  } catch {
+    return 'its pull request was not read'
+  }
+  if (pr?.state === 'MERGED') return `its pull request #${pr.number} merged`
+  if (pr?.state === 'OPEN' || pr?.state === 'CLOSED') return `its pull request #${pr.number} is not merged`
+  return 'its pull request was not read'
+}
+
+function mainCheckout(root) {
+  const symbolic = git(root, 'symbolic-ref', '--short', '-q', 'refs/remotes/origin/HEAD')
+  const fallback = symbolic?.startsWith('origin/') ? symbolic.slice('origin/'.length) : 'main'
+  const trunk = `origin/${fallback}`
+  const head = git(root, 'rev-parse', '--verify', '-q', 'HEAD^{commit}')
+  const tip = git(root, 'rev-parse', '--verify', '-q', `refs/remotes/${trunk}^{commit}`)
+  const entries = []
+  if (!head) entries.push('- **`HEAD`** — git cannot resolve it.')
+  if (!tip) entries.push(`- **\`${trunk}\`** — git cannot resolve the trunk.`)
+  if (head && tip && head !== tip) {
+    const branch = git(root, 'symbolic-ref', '--short', '-q', 'HEAD')
+    const where = `not at the trunk, \`${trunk}\``
+    if (!branch) entries.push(`- **Detached \`HEAD\`** — ${where}.`)
+    else if (branch === fallback) entries.push(`- **\`${branch}\`** — ${where}.`)
+    else entries.push(`- **\`${branch}\`** — ${where} — ${pullRequest(root, branch)}.`)
+  }
+  return { trunk, entries }
+}
+
+const UNAFFECTED =
+  'This run is unaffected: plans are drawn against the trunk and worktrees branched from it.'
+
+function renderCheckout({ trunk, entries }) {
+  return [
+    '### Main checkout',
+    '',
+    ...(entries.length ? [UNAFFECTED, '', ...entries] : [`At the trunk, \`${trunk}\`.`]),
+  ].join('\n')
+}
+
 const USAGE = `usage: preconditions.mjs <repo-root> <dev-loop>
 
-Prints two blocks for the caller named: the prerequisites an unattended run cannot supply for
-itself, and the ones it takes a default for. Exits non-zero when the first block is non-empty.
-Reads both repo profiles and stats one file — it writes nothing and reaches nothing.`
+Prints three blocks for the caller named: the prerequisites an unattended run cannot supply for
+itself, the ones it takes a default for, and whether the main checkout's HEAD is at the trunk.
+Exits non-zero when the first block is non-empty, whatever the third says. Reads both repo
+profiles, stats one file, and reads git and one \`gh pr view\` — it writes and fetches nothing.`
 
 function main(argv) {
   const [root, caller] = argv
@@ -128,7 +188,7 @@ function main(argv) {
     return 2
   }
   const report = check(root, caller)
-  process.stdout.write(`${render(report)}\n`)
+  process.stdout.write(`${render(report)}\n\n${renderCheckout(mainCheckout(root))}\n`)
   return report.blocking.length ? 1 : 0
 }
 
