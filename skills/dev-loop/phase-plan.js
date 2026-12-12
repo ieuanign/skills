@@ -7,7 +7,8 @@ export const meta = {
 
 // args: {
 //   issues: [{ number, title, project?, answers? }],
-//   agentNamespace: string  // the roster's registry namespace; absent ⇒ bare names
+//   agentNamespace: string, // the roster's registry namespace; absent ⇒ bare names
+//   base: { ref, sha }      // the trunk every lane branches from; absent or half ⇒ prompt names none
 // }
 
 // The harness may deliver args as a JSON string; normalize to an object.
@@ -31,6 +32,10 @@ const NS = String(input.agentNamespace || '').trim().replace(/:+$/, '')
 const roleAgent = role => (NS ? `${NS}:${role}` : role)
 
 const agentType = roleAgent('architecture-engineer')
+
+const BASE = input.base && input.base.ref && input.base.sha
+  ? ` Base: ${input.base.ref} at ${input.base.sha} — the commit this lane's worktree will be branched from; draw the plan against it.`
+  : ''
 
 // The lane-and-stage marker every prompt leads with, so a transcript identifies its lane and stage
 // without parsing prompt prose. Inert to the agent; only the cost report reads it. Written out in
@@ -62,6 +67,7 @@ const results = await parallel(input.issues.map(iss => async () => {
     const r = await agent(
       mark(iss.number, STAGE.PLAN) +
       `Mode 1 — implementation plan for GitHub issue #${iss.number} ("${iss.title}") in this repository.` +
+      BASE +
       (iss.project ? ` Project slug: ${iss.project}.` : '') +
       (iss.answers ? ` The user answered your previous open questions as follows — incorporate them and do not re-ask: ${iss.answers}` : '') +
       ` Fetch the issue yourself, explore the code, write the plan file, and report status, plan path, summary, and open questions.`,
