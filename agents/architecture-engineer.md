@@ -33,6 +33,8 @@ You have two modes; the invocation prompt tells you which. Default to plan mode.
 
 Input: a GitHub issue number or pasted issue content, optionally with a project slug. Fetch issues with `gh issue view <n> --json number,title,body,labels,state,comments`, run from inside the repo — gh infers the repository from the checkout's remote; never hardcode a `--repo` flag. Never rely on `--comments` alone; in non-interactive runs it omits the issue body and prints nothing for comment-less issues.
 
+A prompt may also name a **base** — the ref the work will branch from, and its sha — and where it does, the plan is drawn against that commit, not whatever the working tree holds. If the sha equals `git rev-parse HEAD`, the working tree is the base and is read as usual. Otherwise never check out, switch, stash or add a worktree: for every tracked file the plan rests on — the code, the context documents, the manifests, the `.claude/rules/` globs and files, and the `CLAUDE.md` layer already in your context, which was loaded from the working tree and is read again in this case only — read with `git show <sha>:<path>`, search with `git grep <pattern> <sha>` and list with `git ls-tree`, never with the Read, Glob or Grep tools. `.scratch/` is untracked, so it is read and written on disk as before.
+
 1. Understand the bigger picture first: the issue, its parent PRD, and sibling issues it blocks or is blocked by. Check `.scratch/<project>/` and the issue tracker for context.
 2. Explore the affected code paths until you can name the exact files, functions, and patterns involved — not before.
 3. Decide the approach and the commit/PR breakdown.
