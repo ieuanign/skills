@@ -272,6 +272,13 @@ if ! bash "$REPO/scripts/infrastructure-tools.sh"; then
   failed=1
 fi
 
+# --- dev-loop preconditions ---------------------------------------------------
+# The module run by path over fixture repositories with `gh` stubbed: the main-checkout report it
+# prints and the exit only its first block decides. Streamed, so only the exit is read.
+if ! bash "$REPO/scripts/preconditions.sh"; then
+  failed=1
+fi
+
 # --- tool scripts dry-run -----------------------------------------------------
 # The five tool scripts' success paths and refusals on both runtimes, offline: every runtime CLI is a stub
 # that fails the case on any call it cannot answer from a fixture. Streamed, so only the exit is read.
