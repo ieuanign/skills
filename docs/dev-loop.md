@@ -86,11 +86,13 @@ supplied them, `auto` refuses and says which of them are missing.
 Six acts, in order.
 
 1. **Act 0 — intake.** Parse the arguments, derive the facts, read both repository profiles, check the
-   gitignore preconditions, refuse the whole run when an unattended one lacks a prerequisite, fetch the
-   issues, refuse lanes whose blockers are open, work out what a resumed run already has, ask for
-   anything they are still missing, then label each surviving issue in-progress.
-2. **Act 1 — Phase A.** One architect per issue, in parallel. Each produces a plan file and summary
-   bullets, and comments those bullets on the issue.
+   gitignore preconditions, refuse the whole run when an unattended one lacks a prerequisite — and
+   report, without refusing, a main checkout that is not at the trunk — fetch the issues, refuse lanes
+   whose blockers are open, work out what a resumed run already has, ask for anything they are still
+   missing, then label each surviving issue in-progress.
+2. **Act 1 — Phase A.** One architect per issue, in parallel. Each plans against the trunk as fetched,
+   whatever branch the main checkout holds; it produces a plan file and summary bullets, and comments
+   those bullets on the issue.
 3. **Gate 1 — plan approval.** Every lane presented at once: summary, plan path, open questions. This
    is where you edit a plan file before approving it, and where lanes that touch the same files get
    sorted into layers.
@@ -215,7 +217,9 @@ Beside a lane's worktree, branch and `.scratch/**/<n>-*.md` files, the candidate
 - `/infrastructure`'s worktree, a sibling of the checkout at `<checkout>-infrastructure-<mode>`, and its
   branches `infrastructure/<mode>` and `infrastructure/<mode>-<k>`;
 - a `/pr-comments` worktree, `pr-<n>`, as a row keyed by its pull request;
-- the staged phase scripts, `.scratch/dev-loop-scripts/`, as one row keyed `staged-scripts`.
+- the staged phase scripts, `.scratch/dev-loop-scripts/`, as one row keyed `staged-scripts`;
+- the main checkout itself, where it is on a branch other than the default, as one row keyed
+  `main-checkout` — gathered only by a run with no scoping argument.
 
 `remove` is recommended only where both halves hold: the pull request is **merged**, and the worktree
 is clean — or absent, which is the ordinary case and has nothing to be dirty. The merge alone will not
@@ -226,6 +230,11 @@ no pull request: it is `remove` once its PRD's issue is closed, and so is a lane
 scratch files, by its own issue. The staged scripts are always `remove`, since every run stages its own
 copy before it reads one. Every other row is `keep`, with **Why** naming what failed — including a
 state that could not be read, which is never taken as permission.
+
+The `main-checkout` row is never `remove` and never a pick. Where both halves hold for its branch it is
+`switch`, and its **Why** carries `git switch <default> && git pull --ff-only` for you to run; a later
+cleanup can then reap the branch. Cleanup never switches the checkout itself, in either mode — `auto`
+included. A lane row for that same branch is decided and reaped as it would be without it.
 
 Each reaped row goes in one order — worktree, then branch, then scratch files — since a branch
 checked out in a worktree is held by that checkout for as long as it stands. That first step is the
@@ -348,6 +357,14 @@ them; an additive co-touch stays parallel and accepts the trivial rebase, becaus
 cost a whole layer of wall-clock. If a same-region overlap was read as additive, the conflict lands on
 whoever merges — exactly where it lands today. You can move that line for your repository, in the
 **Overlapping changes** section of `.claude/rules/pr-separation.md`.
+
+**My main checkout is parked on another branch. Does the run care?**
+
+No. Every lane branches from the trunk, `origin/<default>` as Act 0 fetched it, and every architect
+plans against that same commit — reading the files it needs from the commit, not from your working
+tree — so a checkout left on a branch merged weeks ago costs the run nothing, and the pipeline never
+moves it. An unattended run says so in its output, naming the branch and whether its pull request
+merged, and `/dev-loop-cleanup` shows a `main-checkout` row with the command to switch back.
 
 ## It's working if
 
